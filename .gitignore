@@ -1,0 +1,19 @@
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+backups/
+test-results/
+playwright-report/
+.DS_Store
+*.log
+.vercel
+
+# 畫面截圖與書封圖片不進版控（書封有版權）
+/artifacts/
+/*.png
+/public/covers/

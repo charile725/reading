@@ -1,0 +1,90 @@
+@import 'tailwindcss';
+
+/* 黑白書頁：以明體與黑體區分原文與想法，維持清楚的字級與對比。 */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f7f7f7, #1c1c1c);
+  --side: light-dark(#eeeeee, #222222);
+  --field: light-dark(#fcfcfc, #262626);
+  --ink: light-dark(#292929, #e6e6e6);
+  --mute: light-dark(#636363, #b0b0b0);
+  --line: light-dark(#dcdcdc, #414141);
+  --pen: light-dark(#333333, #d5d5d5);
+  --pen-solid: light-dark(#333333, #505050);
+  --wash: light-dark(#e7e7e7, #353535);
+  --cinnabar: light-dark(#454545, #d1d1d1);
+  --paper-shadow: 0 3px 14px light-dark(#00000006, #00000018);
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-side: var(--side);
+  --color-field: var(--field);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-line: var(--line);
+  --color-pen: var(--pen);
+  --color-pen-solid: var(--pen-solid);
+  --color-wash: var(--wash);
+  --color-cinnabar: var(--cinnabar);
+  --font-sans: 'PingFang TC', 'Microsoft JhengHei UI', 'Noto Sans TC', system-ui, sans-serif;
+  --font-serif: 'Noto Serif TC Variable', 'Songti TC', 'Noto Serif TC', serif;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 2rem; scrollbar-gutter: stable; }
+  /* 捲軸位置已經固定保留，對話框開啟時不需要再補寬度 */
+  body[data-scroll-locked] { margin-right: 0 !important; padding-right: 0 !important; }
+  /* 遮罩蓋不到保留給捲軸的位置，讓它跟遮罩（overlayClass）同色，不留一條邊 */
+  html:has(> body[data-scroll-locked]) { background: color-mix(in srgb, var(--ink) 30%, var(--bg)); }
+  body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 16px; line-height: 1.85; -webkit-font-smoothing: antialiased; }
+  *, ::before, ::after { border-color: var(--line); }
+  button, select, summary, [role='button'] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; border-radius: 3px; }
+  textarea { resize: none; field-sizing: content; }
+  textarea, input, select { scroll-margin-block: 5rem; }
+  ::placeholder { color: var(--mute); opacity: 0.75; }
+  ::selection { background: light-dark(#d9d9d9, #555555); }
+  mark { background: var(--wash); color: var(--pen); font-weight: 600; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+}
+
+@layer components {
+  .voice-book { font-family: var(--font-serif); color: var(--ink); }
+  .voice-mine { font-family: var(--font-sans); color: var(--pen); }
+  .eyebrow { font-size: 11px; font-weight: 500; letter-spacing: 0.18em; color: var(--mute); }
+  .paper-panel { border: 1px solid var(--line); border-radius: 0.5rem; background: var(--field); box-shadow: var(--paper-shadow); }
+  .reading-page { min-height: 65vh; }
+  .reading-page > * { min-width: 0; }
+  .library-intro { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); padding-bottom: 2rem; margin-bottom: 2rem; }
+  .book-tile { display: flex; height: 100%; gap: 1.25rem; padding: 1.5rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--field); box-shadow: var(--paper-shadow); transition: border-color 160ms, background-color 160ms; }
+  .book-tile:hover { border-color: var(--pen); background: color-mix(in srgb, var(--field) 90%, var(--wash)); }
+  .book-cover { position: relative; display: flex; width: 4.5rem; height: 6.25rem; flex-shrink: 0; align-items: center; justify-content: center; overflow: hidden; border: 1px solid color-mix(in srgb, var(--pen) 25%, transparent); border-radius: 2px 5px 5px 2px; background: var(--wash); color: var(--pen); box-shadow: 3px 3px 0 color-mix(in srgb, var(--line) 55%, var(--field)); }
+  .book-cover::after { content: ''; position: absolute; inset: 0 auto 0 5px; width: 1px; background: color-mix(in srgb, var(--pen) 20%, transparent); }
+  .book-cover-letter { font-family: var(--font-serif); font-size: 1.65rem; }
+  .book-cover img { filter: grayscale(1); }
+  .book-cover[data-tone='unread'] { background: light-dark(#efefef, #333333); }
+  .book-cover[data-tone='paused'] { background: light-dark(#e4e4e4, #383838); }
+  .book-cover[data-tone='finished'] { background: light-dark(#d9d9d9, #404040); }
+  .library-empty { padding: 3rem 1.5rem; text-align: center; border: 1px dashed var(--line); border-radius: 1rem; }
+  .reading-section { margin-top: 2.5rem; }
+  .note-paper { background: var(--field); box-shadow: var(--paper-shadow); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+@media (max-width: 639px) {
+  .book-tile { padding: 1.1rem; gap: 1rem; }
+  .library-intro { padding-bottom: 1.5rem; margin-bottom: 1.5rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rise { animation: rise 140ms ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(4px); } }
+}
