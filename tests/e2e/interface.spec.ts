@@ -105,16 +105,21 @@ test('手機版：版面不溢出，底部可記筆記', async ({ browser, user 
   }
 })
 
-test('不是從本機連線時拒絕進入，也拿不到授權', async ({ request }) => {
-  const tries: Record<string, string>[] = [{ host: 'evil.example.com' }, { host: 'localhost:3217', 'x-forwarded-for': '203.0.113.7' }, { host: 'localhost:3217', 'x-forwarded-host': 'my-notes.example.com' }]
-  for (const headers of tries) {
-    const r = await request.get('/open', { headers, maxRedirects: 0 })
-    expect(r.status(), JSON.stringify(headers)).toBe(403)
-    expect(r.headers()['set-cookie']).toBeUndefined()
-  }
-  const page = await request.get('/library?x=1', { maxRedirects: 0 })
-  expect(page.status()).toBe(307)
-  expect(page.headers()['location']).toMatch(/^(http:\/\/localhost:3217)?\/open\?next=%2Flibrary%3Fx%3D1$/)
+test('任何裝置打開網址就直接進入，沒有登入畫面', async ({ request }) => {
+  // 只檢查回應，不開啟畫面，也不寫入任何資料
+  const first = await request.get('/inbox?x=1', { maxRedirects: 0 })
+  expect(first.status()).toBe(307)
+  expect(first.headers()['location']).toMatch(/^(http:\/\/localhost:3217)?\/open\?next=%2Finbox%3Fx%3D1$/)
+  const open = await request.get('/open?next=/inbox', { headers: { 'x-forwarded-for': '203.0.113.7' }, maxRedirects: 0 })
+  expect(open.status()).toBe(303)
+  expect(open.headers()['location']).toBe('/inbox')
+  expect(open.headers()['set-cookie']).toContain('auth-token')
+  // 同時打開好幾個分頁，每一個都進得去
+  const together = await Promise.all(Array.from({ length: 5 }, () => request.get('/open', { maxRedirects: 0 })))
+  expect(together.map((r) => r.status())).toEqual([303, 303, 303, 303, 303])
+  // 不會被利用來轉去別的網站
+  const away = await request.get('/open?next=//evil.example.com', { maxRedirects: 0 })
+  expect(away.headers()['location']).toBe('/library')
 })
 
 test('換頁不靠網路：書開啟後斷線，各分頁仍立即顯示內容', async ({ page, user }) => {

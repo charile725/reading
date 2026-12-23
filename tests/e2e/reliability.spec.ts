@@ -6,6 +6,7 @@ test('斷線時記的筆記，關掉分頁再開也會自動補送', async ({ pa
   await login(page, user)
   const id = await addBook(page, '離線測試')
   await page.goto(`/books/${id}/notes`)
+  await expect(page.getByLabel('筆記內容')).toBeVisible() // 頁面讀完之後才斷線
   await synced(page)
 
   // 只切斷資料庫，模擬手機收不到訊號但頁面還開著

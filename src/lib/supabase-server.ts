@@ -13,7 +13,7 @@ export async function serverClient() {
   })
 }
 
-/** 只給 /open 自動取得授權使用，不可用來讀寫筆記。沒有設定金鑰時回傳 null。 */
+/** 只給 /open 取得授權使用，不可用來讀寫筆記。沒有設定金鑰時回傳 null。 */
 export function adminClient() {
   const key = process.env.SUPABASE_SECRET_KEY
   if (!key) return null

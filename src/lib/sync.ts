@@ -28,6 +28,8 @@ type Op = {
   /** 使用者動手修改前看到的值，用來判斷是否真的衝突 */
   base: Data
   version: number
+  /** 新增第一次送出時的內容。沒收到回應時資料庫可能已經存了這一版，重送時用來找出之後又寫了什麼 */
+  tried?: Data
   error?: string
 }
 
@@ -38,6 +40,22 @@ const PREFIX = 'dr:op:'
 const BACKOFF = [2_000, 5_000, 15_000, 30_000]
 /** 這些欄位被覆蓋時不需要留下歷史 */
 const NO_HISTORY = new Set(['status', 'last_position', 'last_activity_at', 'deleted_at', 'merged_into_id', 'category_id', 'cover_url', 'type', 'chapter', 'page'])
+
+/** 外鍵順序：前面的表要先建立，後面的才能指向它 */
+const INSERT_ORDER: TableName[] = ['categories', 'books', 'book_syntheses', 'captures', 'reflections', 'knowledge_cards', 'card_sources']
+/** 分類名稱不可重複，改名與新增要照使用者的順序；其餘一律先新增，再修改 */
+const rankOf = (o: Op) => (o.table === 'categories' ? 0 : o.kind === 'insert' ? INSERT_ORDER.indexOf(o.table) : INSERT_ORDER.length)
+/** 由系統維護，不是使用者寫的內容 */
+const SYSTEM = new Set(['id', 'user_id', 'version', 'created_at', 'updated_at'])
+
+/** 資料庫傳回的日期格式與 jsonb 欄位順序會不同，比較前先統一 */
+function canonical(v: unknown): unknown {
+  if (typeof v === 'string') return /^\d{4}-\d\d-\d\dT/.test(v) && !Number.isNaN(Date.parse(v)) ? Date.parse(v) : v
+  if (Array.isArray(v)) return v.map(canonical)
+  if (v && typeof v === 'object') return Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, canonical(x)])
+  return v
+}
+const equivalent = (a: unknown, b: unknown) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b))
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
 const keyOf = (table: TableName, id: string) => `${table}:${id}`
@@ -239,11 +257,12 @@ export class SyncEngine {
 
   private nextBatch(): Op[] {
     const now = Date.now()
-    const ready = [...this.ops.values()].filter((o) => !o.error && o.due <= now).sort((a, b) => a.seq - b.seq)
+    // 不能只照動作的先後：先前還沒送出的修改，可能後來才指向新建立的資料
+    const ready = [...this.ops.values()].filter((o) => !o.error && o.due <= now).sort((a, b) => rankOf(a) - rankOf(b) || a.seq - b.seq)
     const first = ready[0]
     if (!first) return []
-    // 新增要照順序（外鍵），同一張表相鄰的可以合併；修改彼此獨立，可以並行
-    const stop = ready.findIndex((o) => o.kind !== first.kind || (first.kind === 'insert' && o.table !== first.table))
+    // 同一張表相鄰的新增可以合併；修改彼此獨立，可以並行
+    const stop = ready.findIndex((o) => o.kind !== first.kind || rankOf(o) !== rankOf(first))
     return ready.slice(0, Math.min(stop < 0 ? ready.length : stop, first.kind === 'insert' ? 100 : 6))
   }
 
@@ -277,6 +296,7 @@ export class SyncEngine {
   private async sendInserts(batch: Op[]): Promise<boolean> {
     const table = batch[0]!.table
     const sent = batch.map((op) => structuredClone(op.data) as Row)
+    for (const op of batch) if (!op.tried) { op.tried = structuredClone(op.data); this.save(keyOf(table, op.id), op) }
     const res = await this.transport.insert(table, sent)
     if (res.error) {
       if (res.error.transient) return this.fail(batch[0]!, res.error)
@@ -289,14 +309,24 @@ export class SyncEngine {
       return this.fail(batch[0]!, res.error)
     }
     const rows = new Map(res.data.map((r) => [r.id, r]))
-    const missing = sent.filter((r) => !rows.has(r.id)).map((r) => r.id)
-    if (missing.length) {
-      const existing = await this.transport.fetch(table, missing)
+    const missing = new Set(sent.filter((r) => !rows.has(r.id)).map((r) => r.id))
+    if (missing.size) {
+      const existing = await this.transport.fetch(table, [...missing])
       if (existing.error) return this.fail(batch[0]!, existing.error)
       for (const r of existing.data) rows.set(r.id, r)
     }
-    for (const row of sent) this.settle(table, row.id, row, rows.get(row.id))
+    batch.forEach((op, i) => {
+      const row = sent[i]!, server = rows.get(row.id)
+      if (server && missing.has(row.id)) this.settle(table, row.id, this.arrived(op, row, server), server, 1)
+      else this.settle(table, row.id, row, server)
+    })
     return true
+  }
+
+  /** 先前的新增其實已經送達：找出當時存進去的版本，之後寫的內容才會接著補送，不會被當成已送達 */
+  private arrived(op: Op, sent: Row, server: Row): Data {
+    const then = server.version === 1 || !op.tried ? server : op.tried // 沒有人改過，資料庫裡的就是當時那一版
+    return Object.fromEntries(Object.keys(sent).map((k) => [k, SYSTEM.has(k) || equivalent(sent[k], then[k]) ? sent[k] : then[k]]))
   }
 
   private async sendPatch(op: Op): Promise<boolean> {
@@ -310,13 +340,17 @@ export class SyncEngine {
     if (server && server.version < op.version) server = undefined
     const nested = Object.keys(sent).some((p) => p.includes('.'))
 
+    // 這次修改所根據的版本比已知的舊：期間有別的裝置改過，先檢查衝突再送
+    let behind = !!server && server.version > op.version
+
     for (let attempt = 0; attempt < 5; attempt++) {
-      if (server || !nested) {
+      if (!behind && (server || !nested)) {
         const body = server ? pick(apply(server, sent), columnsOf(sent)) : sent
         const res = await this.transport.update(op.table, op.id, server?.version ?? op.version, body)
         if (res.error) return this.fail(op, res.error)
         if (res.data) { this.settle(op.table, op.id, sent, res.data); return true }
       }
+      behind = false
       const fresh = await this.transport.fetch(op.table, [op.id])
       if (fresh.error) return this.fail(op, fresh.error)
       server = fresh.data[0]
@@ -336,8 +370,8 @@ export class SyncEngine {
     return this.fail(op, { message: '這筆資料一直被其他裝置修改，稍後再試', transient: true })
   }
 
-  /** 送出成功：移除已送達的部分，保留送出期間又打的字 */
-  private settle(table: TableName, id: string, sent: Data, server?: Row) {
+  /** 送出成功：移除已送達的部分，保留送出期間又打的字。based 是剩下的修改所根據的版本 */
+  private settle(table: TableName, id: string, sent: Data, server?: Row, based = server?.version) {
     const k = keyOf(table, id)
     if (server) { this.known.set(k, server); this.onSaved?.(table, server) }
     const op = this.ops.get(k)
@@ -345,8 +379,8 @@ export class SyncEngine {
     const rest = Object.keys(op.data).filter((p) => !same(op.data[p], sent[p]))
     if (!rest.length) { this.drop(k); return }
     const next: Op = {
-      ...op, kind: 'patch', data: pick(op.data, rest), base: pick(sent, rest),
-      version: server?.version ?? op.version, due: Math.max(op.due, Date.now()),
+      ...op, kind: 'patch', tried: undefined, data: pick(op.data, rest), base: pick(sent, rest),
+      version: based ?? op.version, due: Math.max(op.due, Date.now()),
     }
     this.ops.set(k, next)
     this.save(k, next)

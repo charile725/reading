@@ -1,0 +1,12 @@
+# 部署不需要，也不該離開這台電腦的東西
+.env*
+/backups/
+/artifacts/
+/test-results/
+/playwright-report/
+/tests/
+/docs/
+/scripts/
+/supabase/
+/*.png
+*.tsbuildinfo

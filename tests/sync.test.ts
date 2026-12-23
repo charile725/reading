@@ -129,6 +129,60 @@ describe('同步引擎', () => {
     expect(server.rows.size).toBe(1)
   })
 
+  /** 資料庫收到了，但回應在路上遺失（換頁、手機斷訊） */
+  const loseNextReply = () => {
+    const original = server.insert.bind(server)
+    server.insert = async (t, rows) => { server.insert = original; await original(t, rows); return { data: null, error: { message: '斷線', transient: true } } }
+  }
+
+  test('新增已送達但沒收到回應，之後寫的內容不會遺失', async () => {
+    loseNextReply()
+    engine.insert('knowledge_cards', card({ content: '第一句' }))
+    expect(await engine.flush()).toBe(false)
+    const reopened = new SyncEngine(server, storage) // 重新載入頁面後繼續寫
+    reopened.patch('knowledge_cards', view(reopened), { content: '第一句與第二句', 'depth.mechanism': '資源有限' })
+    expect(await reopened.flush()).toBe(true)
+    expect(server.rows.get('c1')).toMatchObject({ content: '第一句與第二句', depth: { mechanism: '資源有限' } })
+    expect(server.revisions).toEqual([])
+  })
+
+  test('同上，但期間另一台裝置也改了：不同欄位都保留，同一欄留下歷史', async () => {
+    loseNextReply()
+    engine.insert('knowledge_cards', card({ content: '原文' }))
+    await engine.flush()
+    server.rows.set('c1', { ...server.rows.get('c1')!, version: 2, name: '手機改的名稱', content: '手機的內容' } as Row)
+    engine.patch('knowledge_cards', view(engine), { content: '電腦的內容' })
+    expect(await engine.flush()).toBe(true)
+    expect(server.rows.get('c1')).toMatchObject({ name: '手機改的名稱', content: '電腦的內容' })
+    expect(server.revisions).toEqual([{ id: 'c1', snapshot: { content: '手機的內容' } }])
+  })
+
+  test('重送時內容相同（只有日期格式與欄位順序不同），不會多寫一次', async () => {
+    loseNextReply()
+    engine.insert('knowledge_cards', card({ deleted_at: '2026-12-24T00:00:00.000Z', depth: { mechanism: '甲', failure: '乙' } }))
+    await engine.flush()
+    server.rows.set('c1', { ...server.rows.get('c1')!, deleted_at: '2026-12-24T00:00:00+00:00', depth: { failure: '乙', mechanism: '甲' } } as Row)
+    expect(await engine.flush()).toBe(true)
+    expect(server.calls).not.toContain('update knowledge_cards')
+  })
+
+  test('先改過的資料再指向新分類時，分類一定先建立', async () => {
+    server.rows.set('c1', card() as unknown as Row)
+    engine.patch('knowledge_cards', card(), { name: '先改名稱' })
+    engine.insert('categories', { id: 'g1', name: '新分類', created_at: '', updated_at: '', version: 1 })
+    engine.patch('knowledge_cards', view(engine, [card()]), { category_id: 'g1' })
+    expect(await engine.flush()).toBe(true)
+    expect(server.calls).toEqual(['insert categories 1', 'update knowledge_cards'])
+  })
+
+  test('尚未送出的新增改指向更晚建立的分類，也會先建立分類', async () => {
+    engine.insert('knowledge_cards', card())
+    engine.insert('categories', { id: 'g1', name: '新分類', created_at: '', updated_at: '', version: 1 })
+    engine.patch('knowledge_cards', view(engine), { category_id: 'g1' })
+    expect(await engine.flush()).toBe(true)
+    expect(server.calls).toEqual(['insert categories 1', 'insert knowledge_cards 1'])
+  })
+
   test('永久性錯誤不擋住其他資料，且會顯示原因', async () => {
     const original = server.update.bind(server)
     server.update = async (t, id, v, p) => id === 'bad' ? { data: null, error: { message: '名稱不可空白', transient: false } } : original(t, id, v, p)
