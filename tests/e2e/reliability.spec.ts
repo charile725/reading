@@ -5,14 +5,15 @@ import { addBook, authorize, expect, login, note, synced, test } from './fixture
 test('斷線時記的筆記，關掉分頁再開也會自動補送', async ({ page, user, context }) => {
   await login(page, user)
   const id = await addBook(page, '離線測試')
-  await page.goto(`/books/${id}/notes`)
   await expect(page.getByLabel('筆記內容')).toBeVisible() // 頁面讀完之後才斷線
   await synced(page)
 
   // 只切斷資料庫，模擬手機收不到訊號但頁面還開著
   await context.route('**/rest/v1/**', (r) => r.abort('internetdisconnected'))
   await note(page, '在捷運上記的')
+  await page.getByRole('link', { name: '閱讀筆記' }).click()
   await expect(page.locator('[data-capture]').filter({ hasText: '在捷運上記的' })).toBeVisible()
+  await page.getByRole('link', { name: '總覽' }).click()
   await expect(page.getByText(/連不上資料庫，\d 筆已存在本機/).first()).toBeVisible()
   await page.getByLabel('筆記內容').fill('打到一半的草稿')
   expect(must(await user.db.from('captures').select('id'))).toEqual([])
@@ -20,7 +21,7 @@ test('斷線時記的筆記，關掉分頁再開也會自動補送', async ({ pa
 
   await context.unroute('**/rest/v1/**')
   const again = await context.newPage()
-  await again.goto(`/books/${id}/notes`)
+  await again.goto(`/books/${id}`)
   await expect(again.getByLabel('筆記內容')).toHaveValue('打到一半的草稿')
   await synced(again)
   expect(must(await user.db.from('captures').select('content'))).toEqual([{ content: '在捷運上記的' }])

@@ -67,7 +67,7 @@ export function CaptureItem({ capture, book, cards, merged, showBook, highlighte
       ) : capture.elaboration.trim() && <p className="voice-mine mt-2 border-l-2 pl-3 whitespace-pre-wrap">{capture.elaboration}</p>}
 
       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-mute">
-        {capture.type && <span className={capture.type === 'critique' ? 'text-cinnabar' : undefined}>{CAPTURE_TYPE[capture.type].label}</span>}
+        {capture.type && CAPTURE_TYPE[capture.type] && <span>{CAPTURE_TYPE[capture.type].label}</span>}
         {showBook && <Link href={`/books/${book.id}/notes`} className="voice-book text-mute hover:text-pen">《{book.title}》</Link>}
         {positionOf(capture) && <span>{positionOf(capture)}</span>}
         <time dateTime={capture.created_at}>{shortDate(capture.created_at)}</time>
@@ -89,7 +89,6 @@ export function CaptureItem({ capture, book, cards, merged, showBook, highlighte
                 { label: '編輯', onSelect: () => onPanel('edit') },
                 { label: '補充我的理解', onSelect: () => onPanel('elaborate') },
                 { label: '轉為待研究問題', onSelect: () => onPanel('question') },
-                capture.type !== 'critique' && { label: '標記為批判反駁', onSelect: () => mark('critique') },
                 capture.type !== 'application' && { label: '標記為實務應用', onSelect: () => mark('application') },
                 onMerge && { label: '把其他筆記併進來', onSelect: onMerge },
                 !waiting && { label: '移回待整理', onSelect: () => setCaptureStatus(capture, 'inbox') },

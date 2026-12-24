@@ -44,7 +44,7 @@ export function toMarkdown(backup: Backup): Record<string, string> {
   const cardLink = (c: Card) => `[[${cardFile.get(c.id)}]]`
 
   const captureBlock = (c: Capture): string => {
-    const meta = [c.type && CAPTURE_TYPE[c.type].label, positionOf(c), day(c.created_at), c.status === 'archived' && '已封存'].filter(Boolean).join(' · ')
+    const meta = [c.type && CAPTURE_TYPE[c.type]?.label, positionOf(c), day(c.created_at), c.status === 'archived' && '已封存'].filter(Boolean).join(' · ')
     const linked = sources.filter((s) => s.capture_id === c.id).map((s) => cardById.get(s.card_id)).filter((x) => x !== undefined)
     return [
       c.type === 'excerpt' ? quote(c.content) : c.content.trim(),

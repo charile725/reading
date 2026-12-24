@@ -15,11 +15,11 @@ export default function BookCardsPage() {
   if (!book) return null
   return (
     <>
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-mute">來源包含本書的知識卡。卡片屬於整個知識庫，可以再連結其他書。</p>
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+        <p className="min-w-60 flex-1 text-sm text-mute">來源包含本書的知識卡。卡片屬於整個知識庫，可以再連結其他書。</p>
         {!adding && <Button className="shrink-0" onClick={() => setAdding(true)}>新增知識卡</Button>}
       </div>
-      {adding && <CardForm book={book} onCancel={() => setAdding(false)} onDone={(c) => router.push(`/knowledge/${c.id}`)} />}
+      {adding && <div className="mb-8"><CardForm book={book} onCancel={() => setAdding(false)} onDone={(c) => router.push(`/knowledge/${c.id}`)} /></div>}
       {cards.length ? <CardRows cards={cards} /> : <Empty>{loading ? '讀取中…' : '還沒有知識卡。在筆記上按「做成知識卡」，來源會自動連好。'}</Empty>}
     </>
   )

@@ -8,7 +8,7 @@ import type { Book, Capture, Card, CardType } from '@/lib/types'
 import { CategorySelect } from './category-select'
 import { Button, inputClass, Select } from './ui'
 
-const fromCapture = (c?: Capture): CardType => (c?.type === 'question' ? 'question' : c?.type === 'critique' ? 'counterexample' : 'concept')
+const fromCapture = (c?: Capture): CardType => (c?.type === 'question' ? 'question' : 'concept')
 
 /**
  * 建立知識卡，或把筆記連結到既有的卡。

@@ -34,7 +34,8 @@ export function Composer({ book, autoFocus, onSaved }: { book: Book; autoFocus?:
     if (!draft.content.trim()) { area.current?.focus(); return }
     addCapture(book, draft)
     update({ content: '', type: null, page: '' })
-    if (onSaved) { toast(`已記到《${book.title}》`); onSaved() } else area.current?.focus()
+    toast(`已記到《${book.title}》`)
+    if (onSaved) onSaved(); else area.current?.focus()
   }
 
   return (
@@ -43,7 +44,7 @@ export function Composer({ book, autoFocus, onSaved }: { book: Book; autoFocus?:
       onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save() } }}
     >
       <textarea
-        ref={area} rows={3} aria-label="筆記內容" placeholder="寫下摘錄或想法"
+        ref={area} data-composer rows={3} aria-label="筆記內容" placeholder="寫下摘錄或想法"
         value={draft.content} onChange={(e) => update({ content: e.target.value })}
         className={cx('block max-h-[45vh] min-h-36 w-full overflow-y-auto rounded-lg border border-line bg-field px-4 py-3 text-base leading-loose outline-none focus:border-pen focus:ring-2 focus:ring-pen/10', draft.type === 'excerpt' ? 'voice-book' : 'voice-mine')}
       />

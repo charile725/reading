@@ -8,7 +8,9 @@ export async function authorize(page: Page, user: TempUser) {
   const client = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     cookies: { getAll: () => [...jar].map(([name, value]) => ({ name, value })), setAll: (list) => { for (const c of list) jar.set(c.name, c.value) } },
   })
-  const { error } = await client.auth.signInWithPassword({ email: user.email, password: user.password })
+  // 沿用建立帳號時的授權，不再登入一次：Supabase 對同一網路的登入次數有上限
+  const { data: { session } } = await user.db.auth.getSession()
+  const { error } = await client.auth.setSession(session!)
   if (error) throw error
   await page.context().addCookies([...jar].map(([name, value]) => ({ name, value, domain: 'localhost', path: '/' })))
 }

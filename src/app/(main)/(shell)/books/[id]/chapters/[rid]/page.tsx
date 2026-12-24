@@ -4,9 +4,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { AutoText } from '@/components/auto-text'
 import { CaptureList } from '@/components/capture-list'
 import { History } from '@/components/history'
-import { Button, Chip, Empty, fullDate, Menu, Section } from '@/components/ui'
+import { Button, Chip, Empty, fullDate, Menu, RenameInput, Section } from '@/components/ui'
 import { moveToTrash } from '@/lib/actions'
 import { useBook, useBookCaptures, useReflections } from '@/lib/data'
+import { engine } from '@/lib/engine'
 import { DEEP_QUESTIONS, RECALL } from '@/lib/schema'
 
 export default function ChapterPage() {
@@ -17,6 +18,7 @@ export default function ChapterPage() {
   const { rows: captures } = useBookCaptures(id)
   const [everything, setEverything] = useState(false)
   const [opened, setOpened] = useState<string[]>([])
+  const [renaming, setRenaming] = useState(false)
   const r = rows.find((x) => x.id === rid)
   const books = useMemo(() => new Map(book ? [[book.id, book]] : []), [book])
 
@@ -35,11 +37,13 @@ export default function ChapterPage() {
   return (
     <>
       <div className="mb-6 flex items-start justify-between gap-3">
-        <div>
-          <h2 className="voice-book text-lg font-semibold">{r.chapter}</h2>
+        <div className="min-w-0 flex-1">
+          {renaming
+            ? <RenameInput value={r.chapter} label="章節標題" className="mb-2" onDone={(next) => { setRenaming(false); if (next) engine.patch('reflections', r, { chapter: next }) }} />
+            : <h2 className="voice-book text-lg font-semibold [overflow-wrap:anywhere]">{r.chapter}</h2>}
           <p className="text-xs text-mute">{fullDate(r.submitted_at!)} 完成回憶，作答內容已鎖定</p>
         </div>
-        <Menu label="章節操作" items={() => [{ label: '刪除', danger: true, onSelect: () => { moveToTrash('reflections', r, '章節回憶'); router.push(`/books/${id}/chapters`) } }]} />
+        <Menu label="章節操作" items={() => [{ label: '編輯標題', movesFocus: true, onSelect: () => setRenaming(true) }, { label: '刪除', danger: true, onSelect: () => { moveToTrash('reflections', r, '章節回憶'); router.push(`/books/${id}/chapters`) } }]} />
       </div>
 
       <dl className="space-y-4">

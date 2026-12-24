@@ -1,7 +1,7 @@
 export type Base = { id: string; created_at: string; updated_at: string; version: number }
 
 export type BookStatus = 'unread' | 'reading' | 'finished' | 'paused'
-export type CaptureType = 'excerpt' | 'core' | 'insight' | 'question' | 'critique' | 'application'
+export type CaptureType = 'excerpt' | 'core' | 'insight' | 'question' | 'application'
 export type CaptureStatus = 'inbox' | 'kept' | 'archived'
 export type CardType =
   | 'concept' | 'theory' | 'model' | 'principle' | 'evidence' | 'case' | 'counterexample' | 'question'

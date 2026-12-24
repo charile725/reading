@@ -5,12 +5,12 @@ export const BOOK_STATUS: Record<BookStatus, string> = {
   reading: '閱讀中', unread: '未讀', paused: '暫停', finished: '已閱讀',
 }
 
+// 已移除的 critique 資料庫仍接受（舊備份可能有），查不到名稱時畫面當成未分類
 export const CAPTURE_TYPE: Record<CaptureType, { label: string; hint: string }> = {
   excerpt: { label: '原文摘錄', hint: '作者的重要論述' },
   core: { label: '核心知識', hint: '重要概念、理論與模型' },
   insight: { label: '個人洞察', hint: '自己產生的想法' },
   question: { label: '疑問', hint: '尚未理解或需要研究' },
-  critique: { label: '批判反駁', hint: '漏洞、反例與不同觀點' },
   application: { label: '實務應用', hint: '與事業或決策的連結' },
 }
 export const CAPTURE_TYPES = Object.keys(CAPTURE_TYPE) as CaptureType[]
@@ -132,12 +132,12 @@ export const SYNTHESIS: { title: string; fields: SynthesisField[] }[] = [
   {
     title: '批判性評估',
     fields: [
-      field('evidence_quality', '證據品質', (p) => [...cards(p, 'evidence', 'case'), ...caps(p, 'critique')]),
-      field('flaws', '理論缺陷', (p) => caps(p, 'critique')),
-      field('assumptions', '隱含假設', (p) => caps(p, 'critique')),
-      field('era_limits', '時代限制', (p) => caps(p, 'critique')),
-      field('boundaries', '適用邊界', (p) => [...recalls(p, conditions), ...caps(p, 'critique')], conditions),
-      field('counterviews', '反方觀點', (p) => [...cards(p, 'counterexample'), ...caps(p, 'critique')]),
+      field('evidence_quality', '證據品質', (p) => cards(p, 'evidence', 'case')),
+      field('flaws', '理論缺陷'),
+      field('assumptions', '隱含假設'),
+      field('era_limits', '時代限制'),
+      field('boundaries', '適用邊界', (p) => recalls(p, conditions), conditions),
+      field('counterviews', '反方觀點', (p) => cards(p, 'counterexample')),
       field('unresolved', '尚未解決的問題', (p) => [...cards(p, 'question'), ...caps(p, 'question')]),
     ],
   },

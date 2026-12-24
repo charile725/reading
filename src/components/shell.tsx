@@ -18,7 +18,7 @@ export const useShell = () => use(ShellContext)
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname()
   const [dialog, setDialog] = useState<'capture' | 'search' | null>(null)
-  const actions = useMemo(() => ({ openCapture: () => setDialog('capture'), openSearch: () => setDialog('search') }), [])
+  const actions = useMemo(() => ({ openCapture: () => { if (!focusComposer()) setDialog('capture') }, openSearch: () => setDialog('search') }), [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -26,11 +26,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
       const key = e.key.toLowerCase()
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && key === 'k') { e.preventDefault(); setDialog('search'); return }
       if (key !== 'n' || e.ctrlKey || e.metaKey || e.shiftKey) return
-      if (e.altKey || !(isTyping(e.target) || document.querySelector('[role=dialog]'))) { e.preventDefault(); setDialog('capture') }
+      if (e.altKey || !(isTyping(e.target) || document.querySelector('[role=dialog]'))) { e.preventDefault(); actions.openCapture() }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [actions])
 
   return (
     <ShellContext value={actions}>
@@ -47,6 +47,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <SearchDialog open={dialog === 'search'} onClose={() => setDialog(null)} />
     </ShellContext>
   )
+}
+
+/** 頁面上已經有輸入框（書籍總覽）就直接用它；再疊一個視窗會共用同一份草稿，容易重複儲存 */
+function focusComposer() {
+  const area = document.querySelector<HTMLTextAreaElement>('#main textarea[data-composer]')
+  area?.scrollIntoView({ block: 'center' })
+  area?.focus({ preventScroll: true })
+  return Boolean(area)
 }
 
 /** 畫面閒下來之後，依序把正在讀的書先讀進本機 */

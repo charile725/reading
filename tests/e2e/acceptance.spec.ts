@@ -11,17 +11,19 @@ test('《好策略，壞策略》完整閱讀閉環', async ({ page, user, brows
   const bookId = await addBook(page, '好策略，壞策略')
   await expect(page.getByLabel('閱讀狀態')).toHaveValue('reading')
   await page.getByLabel('作者').fill('Richard Rumelt')
-  await page.getByLabel('我目前對這個主題有什麼理解？').fill('策略就是遠大的目標')
-
-  // 閱讀筆記：類型、章節、頁碼都選填，章節沿用上一則
   await page.getByRole('link', { name: '閱讀筆記' }).click()
+  await page.getByLabel('我目前對這個主題有什麼理解？').fill('策略就是遠大的目標')
+  await page.getByRole('navigation', { name: '書籍工作空間' }).getByRole('link', { name: '總覽' }).click()
+
+  // 直接在總覽記筆記：類型、章節、頁碼都選填，章節沿用上一則
   await note(page, '好策略的核心包含診斷、指導方針、協調一致的行動。', { type: '原文摘錄', chapter: '第五章', page: '77' })
   await expect(page.getByLabel('章節', { exact: true })).toHaveValue('第五章')
   await note(page, '診斷是把複雜情況簡化成關鍵障礙', { type: '核心知識' })
   await note(page, '診斷就是找出關鍵障礙')
   await note(page, '小公司資源少，診斷錯了代價更大嗎？', { type: '疑問' })
-  await note(page, '只看成功案例，可能有倖存者偏差', { type: '批判反駁' })
+  await note(page, '只看成功案例，可能有倖存者偏差', { type: '個人洞察' })
   await note(page, '這則只是隨手記的雜訊', { chapter: '' })
+  await page.getByRole('link', { name: '閱讀筆記' }).click()
   await expect(page.locator('[data-capture]')).toHaveCount(6)
 
   // 閉卷回憶：送出前看不到筆記、導覽與搜尋
@@ -104,8 +106,7 @@ test('《好策略，壞策略》完整閱讀閉環', async ({ page, user, brows
   await field('problem').getByRole('button', { name: /什麼才算一個策略/ }).click()
   await expect(field('before').getByText('策略就是遠大的目標')).toBeVisible()
   await page.getByText('批判性評估').click()
-  await field('flaws').getByRole('button', { name: /引用素材/ }).click()
-  await field('flaws').getByRole('button', { name: /倖存者偏差/ }).click()
+  await field('flaws').getByRole('textbox').fill('案例都是成功者，可能有倖存者偏差')
   await synced(page)
   await page.screenshot({ path: info.outputPath('synthesis.png'), fullPage: true })
 
@@ -131,6 +132,7 @@ test('《好策略，壞策略》完整閱讀閉環', async ({ page, user, brows
   await page.goto(`/books/${bookId}`)
   await expect(page.getByLabel('上次閱讀位置')).toHaveValue('第五章')
   const open = page.locator('section').filter({ has: page.getByRole('heading', { name: '待解決問題' }) })
+  await open.getByRole('button', { name: /待解決問題/ }).click()
   await expect(open.getByRole('link')).toHaveText(['小公司資源少，診斷錯了代價更大嗎？']) // 筆記與卡片不重複列出
   await page.screenshot({ path: info.outputPath('overview.png'), fullPage: true })
 

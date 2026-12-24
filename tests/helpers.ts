@@ -17,7 +17,7 @@ export async function createTempUser(): Promise<TempUser> {
   if (error) throw error
   const db = createClient(url, publishable, opts)
   const signIn = await db.auth.signInWithPassword({ email, password })
-  if (signIn.error) throw signIn.error
+  if (signIn.error) { await admin.auth.admin.deleteUser(data.user.id); throw signIn.error } // 不留下沒人清的帳號
   return { id: data.user.id, email, password, db }
 }
 
